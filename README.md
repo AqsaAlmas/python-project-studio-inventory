@@ -78,7 +78,18 @@ Python 3.8 or newer. No extra packages. Run: `python main.py`
 | Delete used category | ID 1 | `Cannot delete: category has products.` |
 
 ## Screenshots
-To be added from the running application.
+![categories](screenshots/categories.PNG)
+![product 2](screenshots/product%202.PNG)
+![products](screenshots/products.PNG)
+![purchase](screenshots/purchase.PNG)
+![purchase_item](screenshots/purchase_item.PNG)
+![purchase_item2](screenshots/purchase_item2.PNG)
+![sale_items](screenshots/sale_items.PNG)
+![sales](screenshots/sales.PNG)
+![stock_movements 2](screenshots/stock_movements%202.PNG)
+![stock_movements 3](screenshots/stock_movements%203.PNG)
+![stock_movements](screenshots/stock_movements.PNG)
+![supplier](screenshots/supplier.PNG)
 
 ## Testing and Test Results
 | Test case | Expected | Actual | Pass/Fail |

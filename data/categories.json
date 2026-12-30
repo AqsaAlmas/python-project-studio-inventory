@@ -13,5 +13,10 @@
     "category_id": 3,
     "category_name": "Grocery",
     "description": "Daily use items"
+  },
+  {
+    "category_id": 4,
+    "category_name": "suigas",
+    "description": "daily use"
   }
 ]
