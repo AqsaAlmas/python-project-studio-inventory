@@ -1,0 +1,17 @@
+[
+  {
+    "category_id": 1,
+    "category_name": "Electronics",
+    "description": "Electronic items"
+  },
+  {
+    "category_id": 2,
+    "category_name": "Stationery",
+    "description": "Office and school items"
+  },
+  {
+    "category_id": 3,
+    "category_name": "Grocery",
+    "description": "Daily use items"
+  }
+]

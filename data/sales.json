@@ -1,0 +1,20 @@
+[
+  {
+    "sale_id": 1,
+    "customer_name": "Ayesha",
+    "sale_date": "2026-12-29",
+    "total_amount": 5100
+  },
+  {
+    "sale_id": 2,
+    "customer_name": "Bilal",
+    "sale_date": "2026-12-29",
+    "total_amount": 13200
+  },
+  {
+    "sale_id": 3,
+    "customer_name": "Fatima",
+    "sale_date": "2026-12-29",
+    "total_amount": 25900
+  }
+]

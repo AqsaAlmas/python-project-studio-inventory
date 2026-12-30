@@ -1,0 +1,23 @@
+[
+  {
+    "purchase_id": 1,
+    "supplier_id": 1,
+    "purchase_date": "2026-12-29",
+    "total_amount": 50600,
+    "status": "CONFIRMED"
+  },
+  {
+    "purchase_id": 2,
+    "supplier_id": 2,
+    "purchase_date": "2026-12-29",
+    "total_amount": 17000,
+    "status": "CONFIRMED"
+  },
+  {
+    "purchase_id": 3,
+    "supplier_id": 3,
+    "purchase_date": "2026-12-29",
+    "total_amount": 41500,
+    "status": "CONFIRMED"
+  }
+]

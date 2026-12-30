@@ -1,0 +1,26 @@
+[
+  {
+    "supplier_id": 1,
+    "supplier_name": "Sample Tech Traders",
+    "contact_person": "Ali",
+    "phone": "0300-0000001",
+    "email": "supplier1@example.com",
+    "address": "Sahiwal"
+  },
+  {
+    "supplier_id": 2,
+    "supplier_name": "Sample Paper House",
+    "contact_person": "Sara",
+    "phone": "0300-0000002",
+    "email": "supplier2@example.com",
+    "address": "Sahiwal"
+  },
+  {
+    "supplier_id": 3,
+    "supplier_name": "Sample Food Supply",
+    "contact_person": "Hamza",
+    "phone": "0300-0000003",
+    "email": "supplier3@example.com",
+    "address": "Sahiwal"
+  }
+]
