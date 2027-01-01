@@ -1,5 +1,14 @@
 # Inventory Management System
 
+[![Live Preview](https://img.shields.io/badge/Live%20Preview-Open%20POS%20Dashboard-c2266f?style=for-the-badge)](https://aqsaalmas.github.io/python-project-studio-inventory/)
+
+## Web POS Dashboard
+`web/index.html` runs the same Python services in the browser with Pyodide. It needs internet.
+Changes made in the live preview stay in that browser only; they do not change the repository files.
+
+- **Deploy:** in GitHub open Settings > Pages and set Source to **GitHub Actions**, then push to `main`.
+- **Run locally:** `python -m http.server`, then open `http://localhost:8000/web/`
+
 ## Project Overview
 A menu-driven inventory system for a retail store, built in Python.
 Data is saved in JSON files and copied to an SQLite database (`data/inventory.db`).
@@ -78,18 +87,7 @@ Python 3.8 or newer. No extra packages. Run: `python main.py`
 | Delete used category | ID 1 | `Cannot delete: category has products.` |
 
 ## Screenshots
-![categories](screenshots/categories.PNG)
-![product 2](screenshots/product%202.PNG)
-![products](screenshots/products.PNG)
-![purchase](screenshots/purchase.PNG)
-![purchase_item](screenshots/purchase_item.PNG)
-![purchase_item2](screenshots/purchase_item2.PNG)
-![sale_items](screenshots/sale_items.PNG)
-![sales](screenshots/sales.PNG)
-![stock_movements 2](screenshots/stock_movements%202.PNG)
-![stock_movements 3](screenshots/stock_movements%203.PNG)
-![stock_movements](screenshots/stock_movements.PNG)
-![supplier](screenshots/supplier.PNG)
+To be added from the running application.
 
 ## Testing and Test Results
 | Test case | Expected | Actual | Pass/Fail |

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inventory POS</title>
+<style>
+:root{--plum:#4a1d57;--rose:#c2266f;--mist:#f5f0f7;--ink:#241228;--line:#ddd0e2}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 "Segoe UI",system-ui,sans-serif;background:var(--mist);color:var(--ink)}
+header{background:var(--plum);color:#fff;padding:12px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+header h1{font-size:20px;margin:0 auto 0 0}
+nav{display:flex;gap:4px;flex-wrap:wrap;padding:8px 20px;background:#fff;border-bottom:1px solid var(--line)}
+button,input,select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);max-width:100%}
+button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #f0a}
+.go{background:var(--rose);border-color:var(--rose);color:#fff;font-weight:600}
+nav button{border:0}nav button.on{background:var(--plum);color:#fff}
+main{padding:20px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.till{display:grid;grid-template-columns:1fr 340px;gap:20px;align-items:start}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.item{text-align:left;padding:14px;border-left:5px solid var(--plum)}
+.item b{display:block}.item.low{border-left-color:var(--rose)}
+.receipt{background:#fff;padding:18px;font-family:Consolas,monospace;border-bottom:6px dashed var(--line)}
+.line{display:flex;justify-content:space-between;gap:8px;margin:6px 0;align-items:center}
+.line input{width:70px}
+.total{font-size:26px;border-top:2px dashed var(--ink);padding-top:8px}
+.scroll{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:6px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%}th,td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{background:#ece2f0;cursor:pointer}
+pre{background:#fff;padding:14px;border-radius:6px;overflow-x:auto}
+#toast{position:fixed;bottom:16px;right:16px;max-width:90vw;background:var(--ink);color:#fff;padding:12px 16px;border-radius:6px;white-space:pre-wrap}
+#toast:empty{display:none}
+@media(max-width:760px){.till{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>Inventory POS</h1><span id="stats"></span><button id="reset">Reset demo data</button></header>
+<nav></nav>
+<main>Loading the Python backend. The first visit can take a little while.</main>
+<div id="toast" role="status"></div>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
+<script>
+const FILES=["categories","suppliers","products","purchases","purchase_items","sales","sale_items","stock_movements"];
+const SERVICES=["data","category","supplier","product","purchase","sales","stock","report"].map(n=>`services/${n}_service.py`);
+const MODELS=["__init__","category","supplier","product","purchase","sale","stock_movement"].map(n=>`models/${n}.py`);
+const BASE=location.pathname.includes("/web/")?"../":"./";
+const TABS=["Sell","Purchase","Products","Categories","Suppliers","Stock","Sales history","Reports"];
+const KEY="inventory-pos-data";
+const $=s=>document.querySelector(s), main=$("main");
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+let py,S,tab="Sell",cart={},find="",sort={},editing=null,supplier="",category="";
+
+const name=(list,key,id,field)=>(S[list].find(x=>x[key]==id)||{})[field]||"";
+const opts=(list,key,field,sel,first="")=>(first?`<option value="">${first}</option>`:"")+S[list].map(x=>`<option value="${x[key]}" ${x[key]==sel?"selected":""}>${esc(x[field])}</option>`).join("");
+
+async function boot(){
+  py=await loadPyodide(); await py.loadPackage("sqlite3");
+  const put=async(path,optional)=>{
+    const r=await fetch(BASE+path,{cache:"no-store"});
+    if(!r.ok){if(optional)return; throw Error("Missing file: "+path)}
+    const dir="/app/"+path.split("/").slice(0,-1).join("/");
+    py.FS.mkdirTree(dir); py.FS.writeFile("/app/"+path,await r.text());
+  };
+  py.FS.mkdirTree("/app/services"); py.FS.writeFile("/app/services/__init__.py","");
+  await Promise.all([...SERVICES,...MODELS,"database_design/schema.sql","web/bridge.py"].map(p=>put(p)));
+  py.FS.mkdirTree("/app/data");
+  await Promise.all(FILES.map(n=>put(`data/${n}.json`,true)));
+  let saved=null; try{saved=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  if(saved) for(const n in saved) py.FS.writeFile(`/app/data/${n}.json`,saved[n]);
+  py.runPython("import sys; sys.path[:0]=['/app','/app/web']; import bridge");
+  call(""); 
+}
+function call(action,answers=[]){
+  const fn=py.runPython("bridge.call");
+  let out;
+  try{out=JSON.parse(fn(action,JSON.stringify(answers)))}
+  catch(e){toast("The action failed. Reload the page.\n"+e.message);return ""}
+  finally{fn.destroy()}
+  S=out.state;
+  try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries(FILES.map(n=>[n,py.FS.readFile(`/app/data/${n}.json`,{encoding:"utf8"})]))))}catch(e){}
+  render(); if(out.message) toast(out.message);
+  return out.message;
+}
+let timer; function toast(t){$("#toast").textContent=t;clearTimeout(timer);timer=setTimeout(()=>$("#toast").textContent="",6000)}
+
+function table(rows,actions){
+  if(!rows.length) return "<p>No records yet.</p>";
+  const heads=Object.keys(rows[0]).filter(h=>h!="_id");
+  if(sort.h&&heads.includes(sort.h)) rows=[...rows].sort((a,b)=>sort.d*String(a[sort.h]).localeCompare(String(b[sort.h]),undefined,{numeric:true}));
+  rows=rows.filter(r=>Object.values(r).join(" ").toLowerCase().includes(find.toLowerCase()));
+  return `<div class="scroll"><table><tr>${heads.map(h=>`<th data-sort="${h}">${h.replace(/_/g," ")}</th>`).join("")}${actions?"<th></th>":""}</tr>${rows.map(r=>`<tr>${heads.map(h=>`<td>${esc(r[h])}</td>`).join("")}${actions?`<td><button data-edit="${r._id}">Edit</button> <button data-del="${r._id}">Delete</button></td>`:""}</tr>`).join("")}</table></div>`;
+}
+const CRUD={
+  Categories:{list:"categories",key:"category_id",act:"cat",fields:[["category_name","Name"],["description","Description"]]},
+  Suppliers:{list:"suppliers",key:"supplier_id",act:"sup",fields:[["supplier_name","Name"],["contact_person","Contact person"],["phone","Phone"],["email","Email"],["address","Address"]]},
+  Products:{list:"products",key:"product_id",act:"prod",fields:[["product_name","Name"],["category_id","Category"],["supplier_id","Supplier"],["purchase_price","Purchase price"],["selling_price","Selling price"],["reorder_level","Reorder level"],["quantity","Opening quantity"]]}};
+
+function form(c){
+  const old=S[c.list].find(x=>x[c.key]==editing)||{};
+  const input=([f,label])=>{
+    if(f=="category_id") return `<select name="${f}" required>${opts("categories",f,"category_name",old[f],"Category")}</select>`;
+    if(f=="supplier_id") return `<select name="${f}" required>${opts("suppliers",f,"supplier_name",old[f],"Supplier")}</select>`;
+    if(f=="quantity"&&editing) return "";
+    return `<input name="${f}" placeholder="${label}" aria-label="${label}" value="${esc(old[f])}" ${f=="description"?"":"required"}>`;
+  };
+  return `<form class="row" id="crud">${c.fields.map(input).join("")}<button class="go">${editing?"Save changes":"Add"}</button>${editing?'<button type="button" id="cancel">Cancel</button>':""}</form>`;
+}
+function till(selling){
+  const products=S.products.filter(p=>(selling?(!category||p.category_id==category):p.supplier_id==supplier)&&p.product_name.toLowerCase().includes(find.toLowerCase()));
+  let total=0;
+  const lines=Object.entries(cart).map(([id,l])=>{
+    total+=l.qty*l.price;
+    return `<div class="line"><span>${esc(name("products","product_id",id,"product_name"))}</span><input type="number" min="1" value="${l.qty}" data-qty="${id}" aria-label="Quantity">${selling?`<span>${l.price}</span>`:`<input type="number" min="0" step="any" value="${l.price}" data-price="${id}" aria-label="Unit cost">`}<button data-remove="${id}" aria-label="Remove">×</button></div>`}).join("");
+  return `<div class="till"><section><div class="row"><input id="search" placeholder="Search products" value="${esc(find)}">${selling?`<select id="category">${opts("categories","category_id","category_name",category,"All categories")}</select>`:`<select id="supplier">${opts("suppliers","supplier_id","supplier_name",supplier,"Choose a supplier")}</select>`}</div><div class="items">${products.map(p=>`<button class="item ${p.quantity<=p.reorder_level?"low":""}" data-add="${p.product_id}"><b>${esc(p.product_name)}</b>Rs. ${selling?p.selling_price:p.purchase_price}<br><small>${p.quantity} in stock</small></button>`).join("")||"<p>No products to show.</p>"}</div></section>
+  <aside class="receipt">${selling?'<input id="customer" placeholder="Customer name" aria-label="Customer name">':"<strong>Purchase order</strong>"}${lines||"<p>Tap a product to add it.</p>"}<div class="line total"><span>Total</span><span>Rs. ${total}</span></div><button class="go" id="confirm">${selling?"Complete sale":"Save purchase"}</button></aside></div>`;
+}
+function render(){
+  const low=S.products.filter(p=>p.quantity<=p.reorder_level).length;
+  $("#stats").textContent=`${S.products.length} products, ${low} low on stock`;
+  $("nav").innerHTML=TABS.map(t=>`<button class="${t==tab?"on":""}" data-tab="${t}">${t}</button>`).join("");
+  const customer=$("#customer")?.value||"";
+  const search=`<div class="row"><input id="search" placeholder="Search" value="${esc(find)}"></div>`;
+  if(tab=="Sell"||tab=="Purchase") main.innerHTML=till(tab=="Sell");
+  else if(CRUD[tab]){
+    const c=CRUD[tab];
+    const rows=S[c.list].map(x=>tab=="Products"?{_id:x[c.key],id:x[c.key],name:x.product_name,category:name("categories","category_id",x.category_id,"category_name"),supplier:name("suppliers","supplier_id",x.supplier_id,"supplier_name"),cost:x.purchase_price,price:x.selling_price,quantity:x.quantity}:{_id:x[c.key],...x});
+    main.innerHTML=form(c)+search+table(rows,true);
+  }
+  else if(tab=="Stock") main.innerHTML=`<form class="row" id="adjust"><select name="p" required>${opts("products","product_id","product_name",null,"Product")}</select><input name="q" type="number" placeholder="Change, e.g. -2" required><input name="r" placeholder="Reason" required><button class="go">Adjust stock</button></form>${search}${table(S.movements.map(m=>({date:m.movement_date,product:name("products","product_id",m.product_id,"product_name"),type:m.movement_type,quantity:m.quantity,reason:m.reason,reference:m.reference_id})))}`;
+  else if(tab=="Sales history") main.innerHTML=search+"<h2>Sales</h2>"+table(S.sales)+"<h2>Purchases</h2>"+table(S.purchases);
+  else main.innerHTML=Object.entries(S.reports).map(([n,t])=>`<h2>${n}</h2><pre>${esc(t)}</pre>`).join("");
+  if($("#customer")) $("#customer").value=customer;
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button,th"); if(!b||!S) return; const d=b.dataset, c=CRUD[tab];
+  if(d.tab){tab=d.tab;cart={};find="";sort={};editing=null;render()}
+  else if(d.sort){sort={h:d.sort,d:sort.h==d.sort?-sort.d:1};render()}
+  else if(d.add){const p=S.products.find(x=>x.product_id==d.add);(cart[d.add]??={qty:0,price:tab=="Sell"?p.selling_price:p.purchase_price}).qty++;render()}
+  else if(d.remove){delete cart[d.remove];render()}
+  else if(d.edit){editing=d.edit;render()}
+  else if(d.del){if(confirm("Delete this record?"))call(c.act+"_delete",[d.del])}
+  else if(b.id=="cancel"){editing=null;render()}
+  else if(b.id=="reset"){if(confirm("Discard changes made in this browser?")){localStorage.removeItem(KEY);location.reload()}}
+  else if(b.id=="confirm"){
+    const items=Object.entries(cart), sell=tab=="Sell", who=sell?$("#customer").value.trim():supplier;
+    if(!who||!items.length) return toast(sell?"Enter a customer name and add a product.":"Choose a supplier and add a product.");
+    const msg=call(sell?"sale":"purchase",[who,...items.flatMap(([id,l])=>sell?[id,l.qty]:[id,l.qty,l.price]),0,"y"]);
+    if(/TOTAL:|saved/.test(msg)){cart={};if(sell)$("#customer").value="";render()}
+  }
+});
+document.addEventListener("change",e=>{
+  const t=e.target,d=t.dataset;
+  if(d.qty){cart[d.qty].qty=Math.max(1,Math.floor(+t.value)||1);render()}
+  else if(d.price){cart[d.price].price=Math.max(0,+t.value||0);render()}
+  else if(t.id=="category"){category=t.value;render()}
+  else if(t.id=="supplier"){supplier=t.value;cart={};render()}
+});
+document.addEventListener("input",e=>{
+  if(e.target.id!="search")return; find=e.target.value; render();
+  const s=$("#search"); s.focus(); s.setSelectionRange(find.length,find.length);
+});
+document.addEventListener("submit",e=>{
+  e.preventDefault(); const f=e.target, v=Object.fromEntries(new FormData(f));
+  if(f.id=="adjust"){call("adjust",[v.p,v.q,v.r]);return}
+  const c=CRUD[tab], vals=c.fields.map(([k])=>v[k]).filter(x=>x!==undefined);
+  const id=editing;
+  const msg=call(c.act+(id?"_update":"_add"),id?[id,...vals]:vals);
+  if(/added|Updated/.test(msg)){editing=null;render()}
+});
+boot().catch(e=>main.textContent="Could not start: "+e.message);
+</script>
+</body>
+</html>
