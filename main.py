@@ -21,6 +21,8 @@ def main():
             break
         if choice <= len(MENU):
             MENU[choice - 1][1]()
+        else:
+            print("Invalid choice.")
 
 if __name__ == "__main__":
     try:

@@ -3,6 +3,8 @@ from services.data_service import *
 
 def change_stock(product, kind, change, reference, reason):
     """Every stock change passes through here, so history is complete."""
+    if kind not in ("IN", "OUT", "ADJUSTMENT") or change == 0 or product["quantity"] + change < 0:
+        raise ValueError("Invalid stock movement")
     product["quantity"] += change
     db["stock_movements"].append(new_stock_movement(next_id("stock_movements"), product["product_id"],
         kind, change if kind == "ADJUSTMENT" else abs(change), reference, today(), reason))

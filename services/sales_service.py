@@ -20,17 +20,17 @@ def create():
             cart[number] = cart.get(number, 0) + quantity
     if not cart or ask("Confirm sale? (y/n)").lower() != "y":
         return print("Sale cancelled.")
-    sid = next_id("sales")
-    sale = new_sale(sid, customer, today(), 0)
-    db["sales"].append(sale)
-    for number, q in cart.items():
-        p = find("products", number)
-        price = p["selling_price"]
-        db["sale_items"].append({"sale_item_id": next_id("sale_items"), "sale_id": sid,
-            "product_id": number, "quantity": q, "unit_price": price, "subtotal": q * price})
-        sale["total_amount"] += q * price
-        change_stock(p, "OUT", -q, sid, "Sale")
-    save()
+    with transaction():
+        sid = next_id("sales")
+        sale = new_sale(sid, customer, today(), 0)
+        db["sales"].append(sale)
+        for number, q in cart.items():
+            p = find("products", number)
+            price = p["selling_price"]
+            db["sale_items"].append({"sale_item_id": next_id("sale_items"), "sale_id": sid,
+                "product_id": number, "quantity": q, "unit_price": price, "subtotal": q * price})
+            sale["total_amount"] += q * price
+            change_stock(p, "OUT", -q, sid, "Sale")
     print("\n===== SALE RECEIPT =====")
     table(rows([sale]))
     print(f"TOTAL: Rs. {sale['total_amount']:.2f}")

@@ -15,7 +15,7 @@ def run(action, answers=()):
     values, out = [str(a) for a in answers], io.StringIO()
 
     def fake_input(prompt=""):
-        if "Invalid input" in out.getvalue() or not values:
+        if any(x in out.getvalue() for x in ("Invalid input", "not supplied")) or not values:
             raise EOFError
         return values.pop(0)
 

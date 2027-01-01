@@ -22,8 +22,10 @@ def search():
 def update():
     s = choose("suppliers")
     if s:
-        for f in FIELDS:
-            s[f] = ask(f"{f} (Enter to keep)", KINDS.get(f, str), default=s[f])
+        new = {f: ask(f"{f} (Enter to keep)", KINDS.get(f, str), default=s[f]) for f in FIELDS}
+        if any(x is not s and x["supplier_name"].lower() == new["supplier_name"].lower() for x in db["suppliers"]):
+            return print("Supplier already exists.")
+        s.update(new)
         save(); print("Updated.")
 
 def delete():

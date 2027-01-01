@@ -106,6 +106,9 @@ Python 3.8 or newer. No extra packages. Run: `python main.py`
 | Corrupted or missing referenced file | Program stops with message, data not overwritten | Program stops with message, data not overwritten | Pass |
 | All data files missing | Created automatically | Created automatically | Pass |
 
+## Automated Tests
+Run: `python -m unittest discover tests`
+
 ## Limitations and Future Improvements
 Single user, console only, no login. Future: GUI and direct SQL queries.
 

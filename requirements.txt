@@ -1,0 +1,3 @@
+# The app needs only Python 3.8+.
+# Optional, for take_screenshots.py:
+pillow

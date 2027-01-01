@@ -1,4 +1,5 @@
-import json, math, os, re, sqlite3
+import copy, json, math, os, re, sqlite3
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 
@@ -24,6 +25,7 @@ def load():
         except ValueError:
             raise SystemExit(f"Error: data/{path.name} is corrupted. Restore or fix it, then run again.")
     check_integrity()
+    check_values()
     save()
 
 def check_integrity():
@@ -42,25 +44,65 @@ def check_integrity():
         raise SystemExit("Error: a data file has a damaged record.")
 
 def save():
+    """Write each file to a temporary file first, then swap it in."""
     for name, rows in db.items():
-        (DATA / f"{name}.json").write_text(json.dumps(rows, indent=2), encoding="utf-8")
+        temp = DATA / f"{name}.tmp"
+        temp.write_text(json.dumps(rows, indent=2), encoding="utf-8")
+        os.replace(temp, DATA / f"{name}.json")
     sync_sqlite()
 
-def sync_sqlite():
-    """Copy the JSON records into an SQLite database."""
-    con = sqlite3.connect(DATA / "inventory.db")
+@contextmanager
+def transaction():
+    """All changes are saved together, or all are undone."""
+    snapshot = copy.deepcopy(db)
     try:
-        with con:
-            for name in reversed(list(KEYS)):
-                con.execute(f"DROP TABLE IF EXISTS {name}")
-            con.executescript((ROOT / "database_design" / "schema.sql").read_text())
-            for name in ["categories", "suppliers", "products", "purchases", "purchase_items",
-                         "sales", "sale_items", "stock_movements"]:
-                for row in db[name]:
-                    marks = ",".join("?" * len(row))
-                    con.execute(f"INSERT INTO {name} ({','.join(row)}) VALUES ({marks})", list(row.values()))
+        yield
+        save()
+    except BaseException:
+        db.clear()
+        db.update(snapshot)
+        save()
+        raise
+
+def fill(con):
+    con.executescript((ROOT / "database_design" / "schema.sql").read_text())
+    for name in KEYS:
+        for row in db[name]:
+            marks = ",".join("?" * len(row))
+            con.execute(f"INSERT INTO {name} ({','.join(row)}) VALUES ({marks})", list(row.values()))
+    con.commit()
+
+def sync_sqlite():
+    """Build a new SQLite copy and replace the old one only if it succeeds."""
+    temp = DATA / "inventory.tmp"
+    try:
+        temp.unlink(missing_ok=True)
+        con = sqlite3.connect(temp)
+        try:
+            fill(con)
+        finally:
+            con.close()
+        os.replace(temp, DATA / "inventory.db")
+    except (sqlite3.Error, OSError) as error:
+        print("SQLite warning (close DB Browser and try again):", error)
+
+def check_values():
+    """Reject missing fields, wrong types and negative values."""
+    con = sqlite3.connect(":memory:")
+    try:
+        con.executescript((ROOT / "database_design" / "schema.sql").read_text())
+        for name, rows in db.items():
+            columns = {c[1] for c in con.execute(f"PRAGMA table_info({name})")}
+            for row in rows:
+                numbers = [v for k, v in row.items() if k.endswith(("_id", "price", "cost", "quantity",
+                           "total", "amount", "level")) and k != "reference_id"]
+                if set(row) != columns or not all(isinstance(v, (int, float)) for v in numbers):
+                    raise SystemExit(f"Error: invalid record in data/{name}.json")
+        empty = sqlite3.connect(":memory:")
+        fill(empty)
+        empty.close()
     except sqlite3.Error as error:
-        print("SQLite warning:", error)
+        raise SystemExit(f"Error: invalid data: {error}")
     finally:
         con.close()
 
@@ -75,7 +117,7 @@ def today():
 
 def ask(prompt, kind=str, minimum=None, default=None):
     while True:
-        text = input(prompt + ": ").strip()
+        text = " ".join(input(prompt + ": ").split())
         if not text and default is not None:
             return default
         try:
@@ -126,3 +168,5 @@ def menu(title, options):
             return
         if choice <= len(options):
             options[choice - 1][1]()
+        else:
+            print("Invalid choice.")

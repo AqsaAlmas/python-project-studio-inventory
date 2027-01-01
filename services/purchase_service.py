@@ -15,17 +15,21 @@ def create():
         if not p:
             print("Product not found.")
             continue
+        if p["supplier_id"] != supplier["supplier_id"]:
+            print("This product is not supplied by the selected supplier.")
+            continue
         cart.append((p, ask("Quantity", int, 1), ask("Unit cost", float, 0)))
     if not cart or ask("Confirm purchase? (y/n)").lower() != "y":
         return print("Purchase cancelled.")
-    pid = next_id("purchases")
-    total = sum(q * cost for _, q, cost in cart)
-    db["purchases"].append(new_purchase(pid, supplier["supplier_id"], today(), total, "CONFIRMED"))
-    for p, q, cost in cart:
-        db["purchase_items"].append({"purchase_item_id": next_id("purchase_items"), "purchase_id": pid,
-            "product_id": p["product_id"], "quantity": q, "unit_cost": cost, "subtotal": q * cost})
-        change_stock(p, "IN", q, pid, "Purchase")
-    save(); print(f"Purchase {pid} saved. Total: Rs. {total:.2f}")
+    with transaction():
+        pid = next_id("purchases")
+        total = sum(q * cost for _, q, cost in cart)
+        db["purchases"].append(new_purchase(pid, supplier["supplier_id"], today(), total, "CONFIRMED"))
+        for p, q, cost in cart:
+            db["purchase_items"].append({"purchase_item_id": next_id("purchase_items"), "purchase_id": pid,
+                "product_id": p["product_id"], "quantity": q, "unit_cost": cost, "subtotal": q * cost})
+            change_stock(p, "IN", q, pid, "Purchase")
+    print(f"Purchase {pid} saved. Total: Rs. {total:.2f}")
 
 def rows(purchases):
     """Purchase + Supplier + Items + Products."""

@@ -38,7 +38,10 @@ def search():
 def update():
     p = choose("products")
     if p:
-        p["product_name"] = ask("Name (Enter to keep)", default=p["product_name"])
+        name = ask("Name (Enter to keep)", default=p["product_name"])
+        if any(x is not p and x["product_name"].lower() == name.lower() for x in db["products"]):
+            return print("Product already exists.")
+        p["product_name"] = name
         for field, name in [("category_id", "categories"), ("supplier_id", "suppliers")]:
             new = ask(f"{field} (Enter to keep)", int, default=p[field])
             if find(name, new):

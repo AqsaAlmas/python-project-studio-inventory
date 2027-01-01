@@ -48,6 +48,8 @@ def movement_supplier(m):
 def transactions():
     start = ask("From date YYYY-MM-DD (Enter for all)", iso_date, default="")
     end = ask("To date (Enter for all)", iso_date, default="9999-12-31")
+    if start > end:
+        return print("From date cannot be after To date.")
     kind = ask("Type IN/OUT/ADJUSTMENT (Enter for all)", default="").upper()
     product = ask("Product ID (0 for all)", int, 0, 0)
     supplier = ask("Supplier ID (0 for all)", int, 0, 0)
