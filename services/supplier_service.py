@@ -3,8 +3,12 @@ from services.data_service import *
 
 FIELDS = ["supplier_name", "contact_person", "phone", "email", "address"]
 
+KINDS = {"phone": phone, "email": email}
+
 def add():
-    values = [ask(f.replace("_", " ").title()) for f in FIELDS]
+    values = [ask(f.replace("_", " ").title(), KINDS.get(f, str)) for f in FIELDS]
+    if any(s["supplier_name"].lower() == values[0].lower() for s in db["suppliers"]):
+        return print("Supplier already exists.")
     db["suppliers"].append(new_supplier(next_id("suppliers"), *values))
     save(); print("Supplier added.")
 
@@ -19,7 +23,7 @@ def update():
     s = choose("suppliers")
     if s:
         for f in FIELDS:
-            s[f] = ask(f"{f} (Enter to keep)", default=s[f])
+            s[f] = ask(f"{f} (Enter to keep)", KINDS.get(f, str), default=s[f])
         save(); print("Updated.")
 
 def delete():

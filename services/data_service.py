@@ -1,4 +1,4 @@
-import json, math, os, sqlite3
+import json, math, os, re, sqlite3
 from datetime import date
 from pathlib import Path
 
@@ -85,6 +85,19 @@ def ask(prompt, kind=str, minimum=None, default=None):
             return value
         except ValueError:
             print("Invalid input, try again.")
+
+def phone(text):
+    if not re.fullmatch(r"\+?[\d -]+", text) or not 7 <= sum(c.isdigit() for c in text) <= 15:
+        raise ValueError
+    return text
+
+def email(text):
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", text):
+        raise ValueError
+    return text
+
+def iso_date(text):
+    return date.fromisoformat(text).isoformat()
 
 def choose(name):
     record = find(name, ask(f"Enter {KEYS[name]}", int))

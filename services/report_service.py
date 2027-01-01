@@ -46,8 +46,8 @@ def movement_supplier(m):
     return find("products", m["product_id"])["supplier_id"]
 
 def transactions():
-    start = ask("From date YYYY-MM-DD (Enter for all)", default="")
-    end = ask("To date (Enter for all)", default="9999-12-31")
+    start = ask("From date YYYY-MM-DD (Enter for all)", iso_date, default="")
+    end = ask("To date (Enter for all)", iso_date, default="9999-12-31")
     kind = ask("Type IN/OUT/ADJUSTMENT (Enter for all)", default="").upper()
     product = ask("Product ID (0 for all)", int, 0, 0)
     supplier = ask("Supplier ID (0 for all)", int, 0, 0)
@@ -58,7 +58,7 @@ def transactions():
            and supplier in (0, movement_supplier(m))])
 
 def date_filter(name, field, rows):
-    day = ask("Date YYYY-MM-DD")
+    day = ask("Date YYYY-MM-DD", iso_date)
     table(rows([r for r in db[name] if r[field] == day]))
 
 def sorter(name, field, show_rows):

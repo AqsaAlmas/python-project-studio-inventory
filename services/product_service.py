@@ -13,6 +13,8 @@ def add():
     if not db["categories"] or not db["suppliers"]:
         return print("Add a category and a supplier first.")
     name = ask("Product name")
+    if any(p["product_name"].lower() == name.lower() for p in db["products"]):
+        return print("Product already exists.")
     category = choose("categories")
     supplier = choose("suppliers") if category else None
     if not supplier:
